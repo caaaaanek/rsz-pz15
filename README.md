@@ -1,8 +1,8 @@
-# rsz-pz13 — MovieStore
+# rsz-gz14 — MovieStore
 
-Навчальний інтернет-магазин фільмів (практичне заняття 1.3 — самостійний CRUD власної сутності,
-лише backend). Продовження проєкту із занять 1.1–1.2: до фільмів додано рецензії (`Review`)
-з повним CRUD.
+Навчальний інтернет-магазин фільмів (самостійна робота до заняття 1.4 — тести та обробка помилок,
+лише backend). Продовження проєкту із занять 1.1–1.3: фільми (`Movie`) і рецензії (`Review`)
+з повним CRUD, тепер — з валідацією вхідних даних, глобальною обробкою помилок і тестами.
 
 **Стек:** Spring Boot 3.4.13, Java 21, Maven.
 
@@ -13,8 +13,9 @@
 - `domain` — доменні моделі `Movie`, `Review`
 - `repository` — `MovieRepository` / `ReviewRepository` + in-memory реалізації
 - `service` — `MovieService` / `ReviewService` + реалізації, маппери `MovieMapper` / `ReviewMapper`
-- `web` — `MovieController`, `ReviewController`; DTO `...CardDto` / `...DetailDto` (вихідні), `...Request` (вхідні, без `id`)
-- `exception` — `MovieNotFoundException`, `ReviewNotFoundException` (404)
+- `web` — `MovieController`, `ReviewController`; DTO `...CardDto` / `...DetailDto` (вихідні), `...Request` (вхідні, без `id`, з правилами валідації)
+- `web` — `GlobalExceptionHandler` (`@RestControllerAdvice`) і `ErrorResponse` — єдиний формат помилок
+- `exception` — `MovieNotFoundException`, `ReviewNotFoundException` (перетворюються на `404` у `GlobalExceptionHandler`)
 - `config` — `MovieSeeder` (5 фільмів), `ReviewSeeder` (5 рецензій)
 
 ## Запуск
@@ -53,3 +54,63 @@ docker compose down            # зупинити
 | DELETE | `/api/reviews/{id}` | видалити рецензію → `204`; неіснуючий id → `404` |
 
 Приклади `curl` — у [requests.md](requests.md).
+
+## Помилки
+
+Усі помилки повертаються в одному форматі `ErrorResponse`:
+
+```json
+{
+  "status": 400,
+  "error": "Bad Request",
+  "message": "Помилка валідації вхідних даних",
+  "details": ["title: назва обов'язкова", "price: ціна має бути додатною"]
+}
+```
+
+| Ситуація | Код |
+|---|---|
+| фільм / рецензія з таким id не існує (GET, PUT, DELETE) | `404` |
+| рецензія посилається на неіснуючий фільм (POST, PUT) | `404` |
+| тіло не пройшло валідацію `@Valid` — у `details` перелік полів | `400` |
+| тіло не є коректним JSON | `400` |
+| параметр не того типу (`/api/movies/abc`, `?minRating=abc`) | `400` |
+
+Правила валідації:
+- `MovieRequest` — `title`, `director`, `genre` обов'язкові; `price` обов'язкова й додатна;
+  `year`, `durationMinutes` додатні; `rating` від 0 до 10.
+- `ReviewRequest` — `movieId`, `author`, `title`, `text` обов'язкові; `rating` обов'язкова, від 1 до 10.
+
+## Тести
+
+> Тести запускати під **Java 21** — Mockito не працює під новішими JDK (напр. 25).
+
+```bash
+JAVA_HOME=$(/usr/libexec/java_home -v 21) ./mvnw test
+```
+
+60 тестів трьох рівнів піраміди. Порядок класів і методів випадковий
+(`src/test/resources/junit-platform.properties`) — тести не залежать один від одного.
+
+**Модульні (Mockito, без Spring)** — репозиторії замокано, маппер справжній:
+- `MovieServiceImplTest` — перелік без фільтрів, фільтр за жанром (через репозиторій),
+  за мінімальним рейтингом (фільми без рейтингу відкидаються, межа включно), обидва фільтри разом;
+  `findById` / `update` / `delete` для неіснуючого id кидають `MovieNotFoundException`
+  (і `update` нічого не зберігає); `create` повертає id від репозиторію; `update` бере id зі шляху.
+- `ReviewServiceImplTest` — фільтр за фільмом; `create` ставить `createdAt`;
+  `update` зберігає id і початковий `createdAt`; `create` / `update` до неіснуючого фільму →
+  `MovieNotFoundException` без збереження; неіснуюча рецензія → `ReviewNotFoundException`.
+- `MapperTest` — `toDomain` не встановлює `id` (і `createdAt`), `toCard` містить лише поля картки.
+
+**Зрізи веб-шару (`@WebMvcTest` + `MockMvc`, сервіс — `@MockitoBean`)**:
+- `MovieControllerTest`, `ReviewControllerTest` — усі 5 ендпоінтів зі статусами `200/201/204`
+  і полями через `jsonPath`; фільтри передаються в сервіс; `404` зі структурованим тілом;
+  `400` для невалідного тіла (перелік у `details`, сервіс не викликається), некоректного JSON
+  і параметра не того типу.
+
+**Наскрізний (`@SpringBootTest`, нічого не мокаємо)** — `MovieStoreApiIntegrationTest`:
+- автономний: `@BeforeEach` очищає обидва сховища (`deleteAll()`), кожен тест сам створює свої дані через API;
+- повний цикл фільму створити → прочитати → оновити → видалити → `404`;
+- фільтри `genre` + `minRating`; рецензії за `movieId`;
+- рецензія: `createdAt` не змінюється після `PUT`; до неіснуючого фільму → `404` і нічого не створено;
+- невалідні фільм / рецензія → `400` через реальну валідацію.

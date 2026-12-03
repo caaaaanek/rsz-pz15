@@ -1,4 +1,4 @@
-# Приклади запитів до MovieStore API (повний CRUD фільмів і рецензій)
+# Приклади запитів до MovieStore API (CRUD фільмів і рецензій, помилки)
 
 Запустіть застосунок (`./mvnw spring-boot:run` або клас `MoviestoreApplication` в IDE),
 потім виконайте запити. Сховище в пам'яті — після перезапуску дані повертаються до сидера.
@@ -46,7 +46,11 @@ curl http://localhost:8080/api/movies/1
 curl -i http://localhost:8080/api/movies/999
 ```
 
-Очікувано: статус `404 Not Found`.
+Очікувано: статус `404 Not Found` з тілом
+
+```json
+{ "status": 404, "error": "Not Found", "message": "Фільм з id=999 не знайдено", "details": [] }
+```
 
 ## 5. Створити фільм (POST → 201 Created)
 
@@ -188,3 +192,64 @@ curl -i -X DELETE http://localhost:8080/api/reviews/999
 ```
 
 Очікувано: `HTTP/1.1 404`.
+
+---
+
+# Помилки валідації та некоректні запити → 400
+
+Усі помилки мають єдиний формат `{ status, error, message, details }`.
+
+## 20. Невалідний фільм → 400 з переліком проблем
+
+```bash
+curl -i -X POST http://localhost:8080/api/movies \
+  -H "Content-Type: application/json" \
+  -d '{"title":"","price":-5,"rating":11}'
+```
+
+Очікувано: `HTTP/1.1 400`, порядок у `details` може відрізнятися:
+
+```json
+{
+  "status": 400,
+  "error": "Bad Request",
+  "message": "Помилка валідації вхідних даних",
+  "details": [
+    "title: назва обов'язкова",
+    "director: режисер обов'язковий",
+    "price: ціна має бути додатною",
+    "genre: жанр обов'язковий",
+    "rating: рейтинг не може бути більшим за 10"
+  ]
+}
+```
+
+## 21. Невалідна рецензія → 400
+
+```bash
+curl -i -X POST http://localhost:8080/api/reviews \
+  -H "Content-Type: application/json" \
+  -d '{"author":"Олена К.","rating":0}'
+```
+
+Очікувано: `HTTP/1.1 400`, у `details` — `movieId: фільм обов'язковий`,
+`rating: оцінка має бути від 1 до 10`, `title: заголовок обов'язковий`, `text: текст обов'язковий`.
+
+## 22. Некоректний JSON → 400
+
+```bash
+curl -i -X POST http://localhost:8080/api/movies \
+  -H "Content-Type: application/json" \
+  -d '{ bad json'
+```
+
+Очікувано: `HTTP/1.1 400`, `"message": "Некоректне тіло запиту"`.
+
+## 23. Параметр не того типу → 400
+
+```bash
+curl -i http://localhost:8080/api/movies/abc
+curl -i "http://localhost:8080/api/movies?minRating=abc"
+```
+
+Очікувано: `HTTP/1.1 400`, `"message": "Некоректне значення параметра 'id'"` (або `'minRating'`).
