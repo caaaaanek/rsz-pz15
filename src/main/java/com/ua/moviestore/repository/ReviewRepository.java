@@ -16,4 +16,6 @@ public interface ReviewRepository {
     Review save(Review review);
 
     boolean deleteById(Long id);
+
+    void deleteAll();
 }

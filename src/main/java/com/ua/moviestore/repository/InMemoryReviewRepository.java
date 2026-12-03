@@ -46,4 +46,9 @@ public class InMemoryReviewRepository implements ReviewRepository {
     public boolean deleteById(Long id) {
         return storage.remove(id) != null;
     }
+
+    @Override
+    public void deleteAll() {
+        storage.clear();
+    }
 }

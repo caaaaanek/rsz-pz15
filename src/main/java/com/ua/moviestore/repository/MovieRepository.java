@@ -16,4 +16,6 @@ public interface MovieRepository {
     Movie save(Movie movie);
 
     boolean deleteById(Long id);
+
+    void deleteAll();
 }
