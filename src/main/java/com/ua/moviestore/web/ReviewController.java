@@ -4,6 +4,7 @@ import com.ua.moviestore.service.ReviewService;
 import com.ua.moviestore.web.dto.ReviewCardDto;
 import com.ua.moviestore.web.dto.ReviewDetailDto;
 import com.ua.moviestore.web.dto.ReviewRequest;
+import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -41,12 +42,12 @@ public class ReviewController {
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
-    public ReviewDetailDto create(@RequestBody ReviewRequest request) {
+    public ReviewDetailDto create(@Valid @RequestBody ReviewRequest request) {
         return reviewService.create(request);
     }
 
     @PutMapping("/{id}")
-    public ReviewDetailDto update(@PathVariable Long id, @RequestBody ReviewRequest request) {
+    public ReviewDetailDto update(@PathVariable Long id, @Valid @RequestBody ReviewRequest request) {
         return reviewService.update(id, request);
     }
 

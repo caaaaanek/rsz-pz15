@@ -4,6 +4,7 @@ import com.ua.moviestore.service.MovieService;
 import com.ua.moviestore.web.dto.MovieCardDto;
 import com.ua.moviestore.web.dto.MovieDetailDto;
 import com.ua.moviestore.web.dto.MovieRequest;
+import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -42,12 +43,12 @@ public class MovieController {
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
-    public MovieDetailDto create(@RequestBody MovieRequest request) {
+    public MovieDetailDto create(@Valid @RequestBody MovieRequest request) {
         return movieService.create(request);
     }
 
     @PutMapping("/{id}")
-    public MovieDetailDto update(@PathVariable Long id, @RequestBody MovieRequest request) {
+    public MovieDetailDto update(@PathVariable Long id, @Valid @RequestBody MovieRequest request) {
         return movieService.update(id, request);
     }
 
