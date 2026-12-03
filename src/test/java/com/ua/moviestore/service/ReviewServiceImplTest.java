@@ -24,7 +24,6 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-// модульний тест: обидва репозиторії — mock, маппер справжній
 class ReviewServiceImplTest {
 
     private static final LocalDateTime CREATED = LocalDateTime.of(2026, 10, 2, 18, 30);

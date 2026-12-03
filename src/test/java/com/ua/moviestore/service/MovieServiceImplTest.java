@@ -22,7 +22,6 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-// модульний тест: репозиторій — mock, маппер справжній; перевіряємо лише логіку MovieServiceImpl
 class MovieServiceImplTest {
 
     private final MovieRepository repository = mock(MovieRepository.class);

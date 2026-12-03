@@ -30,7 +30,6 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-// зріз веб-шару: піднімається лише MovieController (+ GlobalExceptionHandler), сервіс — mock
 @WebMvcTest(MovieController.class)
 class MovieControllerTest {
 

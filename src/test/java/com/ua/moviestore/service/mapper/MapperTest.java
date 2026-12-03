@@ -11,7 +11,6 @@ import java.math.BigDecimal;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-// модульний тест маперів: id (і createdAt) з вхідного DTO не встановлюються
 class MapperTest {
 
     private final MovieMapper movieMapper = new MovieMapper();
