@@ -1,9 +1,6 @@
 package com.ua.moviestore.exception;
 
-import org.springframework.http.HttpStatus;
-import org.springframework.web.bind.annotation.ResponseStatus;
-
-@ResponseStatus(HttpStatus.NOT_FOUND)
+// 404 формує GlobalExceptionHandler зі структурованим тілом ErrorResponse
 public class ReviewNotFoundException extends RuntimeException {
     public ReviewNotFoundException(Long id) {
         super("Рецензію з id=" + id + " не знайдено");
