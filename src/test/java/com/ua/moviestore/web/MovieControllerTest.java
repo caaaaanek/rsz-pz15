@@ -131,7 +131,6 @@ class MovieControllerTest {
 
     @Test
     void create_invalid_returns400WithDetails() throws Exception {
-        // порожня назва, від'ємна ціна, рейтинг > 10, без режисера і жанру
         String invalid = """
                 { "title": "", "price": -5, "rating": 11 }
                 """;
@@ -192,6 +191,37 @@ class MovieControllerTest {
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.details").isArray());
         verifyNoInteractions(movieService);
+    }
+
+    @Test
+    void unsupportedMethod_returns405WithErrorBody() throws Exception {
+        mockMvc.perform(delete("/api/movies"))
+                .andExpect(status().isMethodNotAllowed())
+                .andExpect(jsonPath("$.status").value(405))
+                .andExpect(jsonPath("$.error").value("Method Not Allowed"))
+                .andExpect(jsonPath("$.message").value("Метод DELETE не підтримується для цього шляху"));
+        verifyNoInteractions(movieService);
+    }
+
+    @Test
+    void nonJsonBody_returns415WithErrorBody() throws Exception {
+        mockMvc.perform(post("/api/movies").contentType(MediaType.TEXT_PLAIN).content("просто текст"))
+                .andExpect(status().isUnsupportedMediaType())
+                .andExpect(jsonPath("$.status").value(415))
+                .andExpect(jsonPath("$.details").isArray());
+        verifyNoInteractions(movieService);
+    }
+
+    @Test
+    void create_negativeYear_returns400() throws Exception {
+        String invalid = """
+                { "title": "A", "director": "B", "price": 10, "genre": "Драма", "year": -5, "durationMinutes": 0 }
+                """;
+
+        mockMvc.perform(post("/api/movies").contentType(MediaType.APPLICATION_JSON).content(invalid))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.details", hasItems(
+                        "year: рік має бути додатним", "durationMinutes: тривалість має бути додатною")));
     }
 
     @Test

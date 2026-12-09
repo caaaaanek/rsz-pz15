@@ -1,7 +1,7 @@
 services:
   moviestore:
     build: .
-    image: moviestore:gz12
+    image: moviestore:pz15
     container_name: moviestore
     ports:
       - "8080:8080"

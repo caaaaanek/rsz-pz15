@@ -68,6 +68,15 @@ class MovieStoreApiIntegrationTest {
     }
 
     @Test
+    void unknownPath_returns404InSameErrorFormat() throws Exception {
+        mockMvc.perform(get("/api/unknown"))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.status").value(404))
+                .andExpect(jsonPath("$.error").value("Not Found"))
+                .andExpect(jsonPath("$.message").value("Шлях /api/unknown не знайдено"));
+    }
+
+    @Test
     void getMovies_whenEmpty_returnsEmptyList() throws Exception {
         mockMvc.perform(get("/api/movies"))
                 .andExpect(status().isOk())

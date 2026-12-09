@@ -22,6 +22,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 class ReviewServiceImplTest {
@@ -30,11 +31,21 @@ class ReviewServiceImplTest {
 
     private final ReviewRepository repository = mock(ReviewRepository.class);
     private final MovieRepository movieRepository = mock(MovieRepository.class);
-    private final ReviewMapper mapper = new ReviewMapper();
+    private final ReviewMapper mapper = mock(ReviewMapper.class);
     private final ReviewService service = new ReviewServiceImpl(repository, movieRepository, mapper);
 
     private Review review(Long id, Long movieId) {
         return new Review(id, movieId, "Олена К.", 10, "Поезія на екрані", "Текст", CREATED);
+    }
+
+    private ReviewCardDto cardFor(Review r) {
+        ReviewCardDto card = new ReviewCardDto(r.getId(), r.getMovieId(), r.getAuthor(), r.getRating(), r.getTitle());
+        when(mapper.toCard(r)).thenReturn(card);
+        return card;
+    }
+
+    private ReviewDetailDto detail(Long id) {
+        return new ReviewDetailDto(id, 1L, "Олена К.", 10, "Поезія на екрані", "Текст", CREATED);
     }
 
     private ReviewRequest request(Long movieId) {
@@ -46,34 +57,35 @@ class ReviewServiceImplTest {
     }
 
     @Test
-    void findAll_withoutMovieId_returnsAll() {
-        when(repository.findAll()).thenReturn(List.of(review(1L, 1L), review(2L, 2L)));
+    void findAll_withoutMovieId_returnsCardsFromMapper() {
+        Review first = review(1L, 1L);
+        Review second = review(2L, 2L);
+        when(repository.findAll()).thenReturn(List.of(first, second));
+        ReviewCardDto firstCard = cardFor(first);
+        ReviewCardDto secondCard = cardFor(second);
 
-        List<ReviewCardDto> cards = service.findAll(null);
-
-        assertThat(cards).hasSize(2);
+        assertThat(service.findAll(null)).containsExactly(firstCard, secondCard);
         verify(repository, never()).findByMovieId(any());
     }
 
     @Test
     void findAll_withMovieId_usesRepositoryFilter() {
-        when(repository.findByMovieId(1L)).thenReturn(List.of(review(1L, 1L)));
+        Review first = review(1L, 1L);
+        when(repository.findByMovieId(1L)).thenReturn(List.of(first));
+        ReviewCardDto firstCard = cardFor(first);
 
-        List<ReviewCardDto> cards = service.findAll(1L);
-
-        assertThat(cards).extracting(ReviewCardDto::movieId).containsExactly(1L);
+        assertThat(service.findAll(1L)).containsExactly(firstCard);
         verify(repository).findByMovieId(1L);
     }
 
     @Test
-    void findById_returnsDetail() {
-        when(repository.findById(1L)).thenReturn(Optional.of(review(1L, 1L)));
+    void findById_returnsDetailFromMapper() {
+        Review first = review(1L, 1L);
+        ReviewDetailDto firstDetail = detail(1L);
+        when(repository.findById(1L)).thenReturn(Optional.of(first));
+        when(mapper.toDetail(first)).thenReturn(firstDetail);
 
-        ReviewDetailDto detail = service.findById(1L);
-
-        assertThat(detail.id()).isEqualTo(1L);
-        assertThat(detail.text()).isEqualTo("Текст");
-        assertThat(detail.createdAt()).isEqualTo(CREATED);
+        assertThat(service.findById(1L)).isSameAs(firstDetail);
     }
 
     @Test
@@ -83,23 +95,31 @@ class ReviewServiceImplTest {
         assertThatThrownBy(() -> service.findById(999L))
                 .isInstanceOf(ReviewNotFoundException.class)
                 .hasMessage("Рецензію з id=999 не знайдено");
+        verifyNoInteractions(mapper);
     }
 
     @Test
-    void create_forExistingMovie_setsCreatedAtAndSaves() {
+    void create_forExistingMovie_resetsIdSetsCreatedAtAndSaves() {
         movieExists(4L);
-        when(repository.save(any(Review.class))).thenAnswer(inv -> {
+        ReviewRequest request = request(4L);
+        Review fromMapper = new Review(42L, 4L, "Богдан Р.", 9, "Культова класика", "Новий текст", null);
+        when(mapper.toDomain(request)).thenReturn(fromMapper);
+        Long[] idAtSave = new Long[1];
+        when(repository.save(fromMapper)).thenAnswer(inv -> {
             Review r = inv.getArgument(0);
+            idAtSave[0] = r.getId();
             r.setId(6L);
             return r;
         });
+        ReviewDetailDto createdDetail = detail(6L);
+        when(mapper.toDetail(fromMapper)).thenReturn(createdDetail);
         LocalDateTime before = LocalDateTime.now();
 
-        ReviewDetailDto created = service.create(request(4L));
+        ReviewDetailDto created = service.create(request);
 
-        assertThat(created.id()).isEqualTo(6L);
-        assertThat(created.movieId()).isEqualTo(4L);
-        assertThat(created.createdAt()).isAfterOrEqualTo(before).isBeforeOrEqualTo(LocalDateTime.now());
+        assertThat(idAtSave[0]).isNull();
+        assertThat(fromMapper.getCreatedAt()).isAfterOrEqualTo(before).isBeforeOrEqualTo(LocalDateTime.now());
+        assertThat(created).isSameAs(createdDetail);
     }
 
     @Test
@@ -109,19 +129,25 @@ class ReviewServiceImplTest {
         assertThatThrownBy(() -> service.create(request(999L)))
                 .isInstanceOf(MovieNotFoundException.class);
         verify(repository, never()).save(any());
+        verifyNoInteractions(mapper);
     }
 
     @Test
-    void update_existing_keepsIdAndCreatedAt() {
+    void update_existing_keepsIdAndOriginalCreatedAt() {
+        ReviewRequest request = request(1L);
+        Review fromMapper = new Review(null, 1L, "Богдан Р.", 9, "Культова класика", "Новий текст", null);
         when(repository.findById(1L)).thenReturn(Optional.of(review(1L, 1L)));
         movieExists(1L);
-        when(repository.save(any(Review.class))).thenAnswer(inv -> inv.getArgument(0));
+        when(mapper.toDomain(request)).thenReturn(fromMapper);
+        when(repository.save(fromMapper)).thenAnswer(inv -> inv.getArgument(0));
+        ReviewDetailDto updatedDetail = detail(1L);
+        when(mapper.toDetail(fromMapper)).thenReturn(updatedDetail);
 
-        ReviewDetailDto updated = service.update(1L, request(1L));
+        ReviewDetailDto updated = service.update(1L, request);
 
-        assertThat(updated.id()).isEqualTo(1L);
-        assertThat(updated.title()).isEqualTo("Культова класика");
-        assertThat(updated.createdAt()).isEqualTo(CREATED);
+        assertThat(fromMapper.getId()).isEqualTo(1L);
+        assertThat(fromMapper.getCreatedAt()).isEqualTo(CREATED);
+        assertThat(updated).isSameAs(updatedDetail);
     }
 
     @Test
@@ -131,6 +157,7 @@ class ReviewServiceImplTest {
         assertThatThrownBy(() -> service.update(999L, request(1L)))
                 .isInstanceOf(ReviewNotFoundException.class);
         verify(repository, never()).save(any());
+        verifyNoInteractions(mapper);
     }
 
     @Test
@@ -150,6 +177,7 @@ class ReviewServiceImplTest {
         service.delete(1L);
 
         verify(repository).deleteById(1L);
+        verifyNoInteractions(mapper);
     }
 
     @Test
