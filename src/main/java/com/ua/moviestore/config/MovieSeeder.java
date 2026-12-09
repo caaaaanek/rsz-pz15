@@ -10,7 +10,7 @@ import org.springframework.stereotype.Component;
 import java.math.BigDecimal;
 
 @Component
-@Order(1)   // спершу фільми, потім рецензії
+@Order(1)
 public class MovieSeeder implements ApplicationRunner {
 
     private final MovieRepository repository;

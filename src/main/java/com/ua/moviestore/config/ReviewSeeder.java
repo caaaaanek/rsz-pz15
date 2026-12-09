@@ -10,7 +10,7 @@ import org.springframework.stereotype.Component;
 import java.time.LocalDateTime;
 
 @Component
-@Order(2)   // після MovieSeeder — рецензії посилаються на id фільмів
+@Order(2)
 public class ReviewSeeder implements ApplicationRunner {
 
     private final ReviewRepository repository;

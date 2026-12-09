@@ -59,7 +59,7 @@ public class ReviewServiceImpl implements ReviewService {
         requireMovie(request.movieId());
         Review review = mapper.toDomain(request);
         review.setId(id);
-        review.setCreatedAt(existing.getCreatedAt());   // дата створення не змінюється
+        review.setCreatedAt(existing.getCreatedAt());
         return mapper.toDetail(repository.save(review));
     }
 
@@ -70,7 +70,6 @@ public class ReviewServiceImpl implements ReviewService {
         }
     }
 
-    // рецензію можна прив'язати лише до існуючого фільму, інакше 404
     private void requireMovie(Long movieId) {
         if (movieId == null || movieRepository.findById(movieId).isEmpty()) {
             throw new MovieNotFoundException(movieId);

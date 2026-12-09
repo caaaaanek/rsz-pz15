@@ -26,6 +26,6 @@ public class ReviewMapper {
         r.setRating(req.rating());
         r.setTitle(req.title());
         r.setText(req.text());
-        return r;   // id і createdAt не встановлюємо тут
+        return r;
     }
 }

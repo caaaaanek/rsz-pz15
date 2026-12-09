@@ -123,7 +123,6 @@ class ReviewControllerTest {
 
     @Test
     void create_invalid_returns400WithDetails() throws Exception {
-        // без movieId, оцінка 0, без заголовка і тексту
         String invalid = """
                 { "author": "Олена К.", "rating": 0 }
                 """;
